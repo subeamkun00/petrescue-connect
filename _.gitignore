@@ -13,8 +13,6 @@ dist-ssr/
 # Prisma Client ที่ generate ขึ้นมา (รัน `npx prisma generate` ใหม่หลัง clone)
 server/src/generated/prisma/
 
-# รูปที่ผู้ใช้อัปโหลด
-server/uploads/
 
 # Logs
 logs/

@@ -146,11 +146,4 @@ npm run dev
 - **การอนุมัติประกาศ:** `PENDING`, `APPROVED`, `REJECTED`
 - **สถานะใบสมัคร:** `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`
 
-## 📝 หมายเหตุ
 
-- รูปที่อัปโหลดถูกเก็บในโฟลเดอร์ `server/uploads` (ไม่ถูกอัปโหลดขึ้น Git)
-- อย่า commit ไฟล์ `.env` เด็ดขาด — ใช้ `.env.example` เป็นแม่แบบแทน
-
-## 📄 License
-
-กำหนด license ตามที่ต้องการ (เช่น MIT) แล้วเพิ่มไฟล์ `LICENSE` ในโปรเจกต์
