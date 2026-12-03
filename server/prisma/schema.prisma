@@ -1,0 +1,123 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = "ts"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  SHELTER
+  ADOPTER
+}
+
+enum Species {
+  DOG
+  CAT
+  RABBIT
+  BIRD
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum Size {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum PetStatus {
+  AVAILABLE
+  PENDING
+  ADOPTED
+}
+
+enum PetApproval {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AppStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  password     String
+  name         String
+  phone        String?
+  avatarUrl    String?
+  bio          String?
+  province     String?
+  role         Role          @default(ADOPTER)
+  pets         Pet[]
+  applications Application[]
+  favorites    Favorite[]
+  createdAt    DateTime      @default(now())
+}
+
+model Pet {
+  id           Int           @id @default(autoincrement())
+  name         String
+  species      Species
+  breed        String?
+  ageMonths    Int
+  gender       Gender
+  size         Size
+  isVaccinated Boolean       @default(false)
+  isNeutered   Boolean       @default(false)
+  healthNotes  String?
+  description  String
+  province     String
+  imageUrls    String[]
+  status       PetStatus     @default(AVAILABLE)
+  approval     PetApproval   @default(PENDING)
+  reviewNote   String?
+  reviewedAt   DateTime?
+  postedBy     User          @relation(fields: [postedById], references: [id])
+  postedById   Int
+  applications Application[]
+  favorites    Favorite[]
+  createdAt    DateTime      @default(now())
+}
+
+model Application {
+  id            Int       @id @default(autoincrement())
+  pet           Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  petId         Int
+  applicant     User      @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  applicantId   Int
+  reason        String
+  housingType   String
+  hasExperience Boolean   @default(false)
+  status        AppStatus @default(PENDING)
+  shelterNote   String?
+  createdAt     DateTime  @default(now())
+  reviewedAt    DateTime?
+
+  @@unique([petId, applicantId])
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  petId     Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, petId])
+}

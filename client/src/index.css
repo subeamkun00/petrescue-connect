@@ -1,0 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Mitr", "Noto Sans Thai", sans-serif;
+  --color-ink: #12373a;
+  --color-paper: #f6f8f5;
+  --color-leaf: #2f7d5b;
+  --color-marigold: #f4b63f;
+  --color-line: #dde5df;
+}
+
+@layer base {
+  *, ::after, ::before { border-color: var(--color-line); }
+  body { margin: 0; background: var(--color-paper); color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-marigold); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
