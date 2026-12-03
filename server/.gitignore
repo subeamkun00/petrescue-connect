@@ -3,6 +3,3 @@ node_modules
 .env
 
 /generated/prisma
-
-# รูปที่ผู้ใช้อัปโหลด
-/uploads

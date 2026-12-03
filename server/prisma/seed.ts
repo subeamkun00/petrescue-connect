@@ -1,56 +1,106 @@
 import "dotenv/config";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg(new Pool({ connectionString: process.env.DATABASE_URL })),
 });
 
+type Species = "DOG" | "CAT" | "RABBIT" | "BIRD" | "OTHER";
+type Gender = "MALE" | "FEMALE" | "UNKNOWN";
+type Size = "SMALL" | "MEDIUM" | "LARGE";
+// [ชื่อ, ชนิด, สายพันธุ์, อายุ(เดือน), เพศ, ขนาด, จังหวัด, ฉีดวัคซีน, ทำหมัน, สุขภาพ, นิสัย/รายละเอียด]
+type Row = [string, Species, string, number, Gender, Size, string, boolean, boolean, string | null, string];
+
+const rows: Row[] = [
+  // ---------- สุนัข (16) ----------
+  ["ข้าวโพด", "DOG", "ไทยหลังอาน", 18, "MALE", "LARGE", "เชียงใหม่", true, true, "แข็งแรงดี", "ร่าเริง วิ่งเล่นเก่ง ชอบพาเดินเล่นตอนเช้า เข้ากับเด็กได้ดี"],
+  ["โกโก้", "DOG", "ลาบราดอร์", 24, "MALE", "LARGE", "กรุงเทพมหานคร", true, true, null, "ขี้เล่น ฉลาด ฝึกง่าย เหมาะกับบ้านที่มีพื้นที่ให้วิ่ง"],
+  ["น้ำผึ้ง", "DOG", "โกลเด้น รีทริฟเวอร์", 30, "FEMALE", "LARGE", "นนทบุรี", true, true, "ตรวจสุขภาพล่าสุดปกติ", "ใจดี รักคน ไม่ดุ ชอบให้ลูบหัว"],
+  ["บัวลอย", "DOG", "ชิวาวา", 14, "FEMALE", "SMALL", "ปทุมธานี", true, false, null, "ตัวเล็กขี้อ้อน ชอบนอนตักเจ้าของ เห่าเตือนเวลามีคนแปลกหน้า"],
+  ["เจ้าด่าง", "DOG", "พื้นเมือง", 36, "MALE", "MEDIUM", "ขอนแก่น", true, true, "เคยเป็นโรคผิวหนัง รักษาหายแล้ว", "เงียบสงบ เชื่อฟัง เหมาะกับคนที่อยากได้เพื่อนที่นิ่ง ๆ"],
+  ["ทองดี", "DOG", "ไทยบางแก้ว", 48, "MALE", "LARGE", "สงขลา", true, true, null, "ซื่อสัตย์ รักเจ้าของ เหมาะกับบ้านที่มีรั้วรอบขอบชิด"],
+  ["มะลิลา", "DOG", "ปอมเมอเรเนียน", 20, "FEMALE", "SMALL", "นครราชสีมา", true, false, "ต้องแปรงขนสม่ำเสมอ", "ขนฟูน่ารัก ช่างเจรจา ชอบเข้าหาคน"],
+  ["ซูโม่", "DOG", "ปั๊ก", 60, "MALE", "SMALL", "ภูเก็ต", true, true, "หายใจเสียงดังเล็กน้อยตามสายพันธุ์ ควรเลี่ยงอากาศร้อนจัด", "ขี้เซา ชอบนอนแอร์ ขี้อ้อนมาก"],
+  ["ลาเต้", "DOG", "พุดเดิ้ล", 26, "FEMALE", "SMALL", "ชลบุรี", true, true, null, "ฉลาด เรียนรู้คำสั่งเร็ว ไม่ผลัดขน เหมาะกับคนที่แพ้ขนสัตว์ง่าย"],
+  ["ไอ้ดำ", "DOG", "ไทยผสม", 72, "MALE", "MEDIUM", "นครสวรรค์", true, true, "ฟันสึกตามวัย", "ผู้อาวุโสใจเย็น เหมาะกับบ้านที่อยากได้เพื่อนสบาย ๆ ไม่ต้องออกแรงมาก"],
+  ["ข้าวปุ้น", "DOG", "ชิสุ", 40, "FEMALE", "SMALL", "เชียงราย", true, true, null, "เรียบร้อย ไม่ซน ชอบนั่งดูเจ้าของทำงาน"],
+  ["บราวนี่", "DOG", "บีเกิล", 16, "FEMALE", "MEDIUM", "ระยอง", true, false, null, "จมูกดี ชอบดมกลิ่นและสำรวจ พลังงานเยอะ ต้องการเดินเล่นทุกวัน"],
+  ["สายฟ้า", "DOG", "ไซบีเรียนฮัสกี้", 22, "MALE", "LARGE", "กรุงเทพมหานคร", true, false, "ขนหนา ควรอยู่ในห้องแอร์", "ร่าเริง พลังเหลือเฟือ เหมาะกับคนรักการออกกำลังกาย"],
+  ["ถุงเงิน", "DOG", "พื้นเมือง", 4, "FEMALE", "SMALL", "อุดรธานี", false, false, "ยังต้องฉีดวัคซีนเข็มถัดไป", "ลูกสุนัขตัวจิ๋ว กำลังซนและน่ารัก ต้องการคนดูแลใกล้ชิด"],
+  ["ปลาทู", "DOG", "ลูกผสมคอร์กี้", 12, "MALE", "SMALL", "เชียงใหม่", true, false, null, "ขาสั้นวิ่งเร็ว ชอบเล่นบอล เข้ากับสุนัขตัวอื่นได้ดี"],
+  ["เจ้าขุน", "DOG", "เยอรมันเชพเพิร์ด", 84, "MALE", "LARGE", "ลำปาง", true, true, "ข้อสะโพกเริ่มเสื่อมเล็กน้อย", "สุขุม ปกป้องบ้านเก่ง ผ่านการฝึกพื้นฐานมาแล้ว"],
+
+  // ---------- แมว (14) ----------
+  ["เหมียวขาว", "CAT", "วิเชียรมาศ", 12, "FEMALE", "SMALL", "กรุงเทพมหานคร", true, true, null, "ตาสีฟ้าสวย พูดเก่ง ชอบเดินตามเจ้าของไปทั่วบ้าน"],
+  ["ส้มจี๊ด", "CAT", "ส้มพื้นเมือง", 9, "MALE", "SMALL", "นนทบุรี", true, false, null, "ซุกซนมาก ชอบปีนป่าย เข้ากับเด็กได้"],
+  ["มิลค์", "CAT", "เปอร์เซีย", 30, "FEMALE", "MEDIUM", "สมุทรปราการ", true, true, "ต้องหวีขนและเช็ดตาทุกวัน", "นิ่ง สง่า ชอบนอนเงียบ ๆ เหมาะกับบ้านในคอนโด"],
+  ["ดำขลับ", "CAT", "ไทยดำ", 18, "MALE", "SMALL", "ขอนแก่น", true, true, null, "เจ้าชายแห่งความมืด ขี้อ้อนตอนกลางคืน ชอบนอนบนเตียง"],
+  ["ทูน่า", "CAT", "สก็อตติชโฟลด์", 15, "MALE", "MEDIUM", "เชียงใหม่", true, false, "ควรตรวจกระดูกและข้อสม่ำเสมอ", "หูพับน่ารัก ชอบนั่งขาหน้าตรงเหมือนคน"],
+  ["แพนเค้ก", "CAT", "บริติชชอร์ตแฮร์", 24, "FEMALE", "MEDIUM", "ปทุมธานี", true, true, null, "หน้ากลมตัวอวบ ใจเย็น เข้ากับสัตว์เลี้ยงตัวอื่นได้"],
+  ["ขนปุย", "CAT", "เมนคูน", 36, "MALE", "LARGE", "กรุงเทพมหานคร", true, true, null, "ตัวใหญ่ใจดี ขนยาวสวย ชอบเล่นน้ำก๊อก"],
+  ["เจ้าสามสี", "CAT", "ทอร์ตี้", 20, "FEMALE", "SMALL", "ชลบุรี", true, true, null, "มีนิสัยของตัวเอง รักใครรักจริง ชอบให้เกาคาง"],
+  ["กาแฟ", "CAT", "ไทยผสม", 7, "UNKNOWN", "SMALL", "ระยอง", false, false, "ถ่ายพยาธิแล้ว รอวัคซีนเข็มแรก", "ลูกแมวขี้เล่น ชอบไล่จับเงาและเชือก"],
+  ["สโนว์", "CAT", "ขาวมณี", 28, "FEMALE", "SMALL", "ภูเก็ต", true, true, "ตาซ้ายมองเห็นไม่ชัด แต่ใช้ชีวิตปกติ", "ขนขาวสะอาด เรียบร้อย ชอบนอนริมหน้าต่าง"],
+  ["เจ้าลาย", "CAT", "แทบบี้", 11, "MALE", "SMALL", "อุดรธานี", true, false, null, "ซนตามประสาวัยรุ่น ชอบเล่นกับของเล่นทุกชนิด"],
+  ["โมจิ", "CAT", "เบงกอล", 19, "FEMALE", "MEDIUM", "กรุงเทพมหานคร", true, true, null, "ลายเสือดาวสวย พลังเยอะ ต้องการของเล่นและที่ปีนป่าย"],
+  ["พริกไทย", "CAT", "ไทยผสม", 5, "UNKNOWN", "SMALL", "นครราชสีมา", false, false, "ตัวเล็กมาก ต้องดูแลใกล้ชิด", "ลูกแมวพี่น้องจากครอกเดียวกัน อยากได้บ้านที่รับเลี้ยงเป็นคู่"],
+  ["ลุงหนวด", "CAT", "ไทยผสม", 96, "MALE", "MEDIUM", "เชียงราย", true, true, "โรคไตระยะเริ่มต้น กินอาหารเฉพาะ", "ผู้เฒ่าใจดี หนวดยาว ขอแค่มุมอบอุ่นไว้นอน"],
+
+  // ---------- กระต่าย (5) ----------
+  ["สำลี", "RABBIT", "ฮอลแลนด์ลอป", 8, "FEMALE", "SMALL", "กรุงเทพมหานคร", false, false, null, "หูตก ขนนุ่ม ชอบให้ลูบหลัง กินผักหญ้าเก่ง"],
+  ["แครอท", "RABBIT", "เนเธอร์แลนด์ดวอร์ฟ", 14, "MALE", "SMALL", "นนทบุรี", false, true, null, "ตัวเล็กจิ๋ว ว่องไว ชอบกระโดดสลับขาเวลาดีใจ"],
+  ["ก้อนเมฆ", "RABBIT", "ไลออนเฮด", 20, "FEMALE", "MEDIUM", "เชียงใหม่", false, false, "ต้องหวีขนรอบแผงคอสม่ำเสมอ", "ขนฟูเหมือนสิงโตน้อย ใจเย็น ไม่กัด"],
+  ["ถั่วลิสง", "RABBIT", "พันธุ์ผสม", 10, "MALE", "SMALL", "ปทุมธานี", false, false, null, "ขี้สงสัย ชอบสำรวจทุกมุมบ้าน ฝึกใช้กระบะทรายได้แล้ว"],
+  ["มะม่วง", "RABBIT", "เรกซ์", 16, "FEMALE", "MEDIUM", "สงขลา", false, true, null, "ขนสั้นนุ่มเหมือนกำมะหยี่ เงียบและเรียบร้อย"],
+
+  // ---------- นก (4) ----------
+  ["ไข่มุก", "BIRD", "ค็อกคาเทล", 18, "UNKNOWN", "SMALL", "กรุงเทพมหานคร", false, false, null, "ร้องเพลงเพราะ ชอบให้เปิดเพลงให้ฟัง เชื่องมือแล้ว"],
+  ["ฟ้าใส", "BIRD", "เลิฟเบิร์ด", 12, "UNKNOWN", "SMALL", "นนทบุรี", false, false, null, "สีสวย ร่าเริง อยากได้บ้านที่รับเลี้ยงเป็นคู่"],
+  ["เจ้าพูดเก่ง", "BIRD", "นกขุนทอง", 30, "MALE", "SMALL", "นครสวรรค์", false, false, null, "เลียนเสียงคนได้หลายคำ ชอบคุยกับเจ้าของตอนเช้า"],
+  ["สีรุ้ง", "BIRD", "นกแก้วโม่ง", 48, "FEMALE", "MEDIUM", "ภูเก็ต", false, false, "ต้องการกรงขนาดใหญ่และของเล่นให้แทะ", "ฉลาดมาก ชอบเข้าสังคม ต้องการเวลาเล่นกับเจ้าของทุกวัน"],
+
+  // ---------- อื่น ๆ (2) ----------
+  ["ก้านกล้วย", "OTHER", "เต่าบก", 60, "UNKNOWN", "SMALL", "เชียงใหม่", false, false, "ต้องการแสง UV และผักใบเขียวทุกวัน", "ใจเย็นสุด ๆ มีอายุยืนยาว เหมาะกับคนที่พร้อมดูแลระยะยาว"],
+  ["ข้าวสาร", "OTHER", "แฮมสเตอร์", 6, "MALE", "SMALL", "กรุงเทพมหานคร", false, false, null, "ตัวจิ๋วขี้อาย ชอบวิ่งวงล้อตอนกลางคืน ต้องการกรงสะอาดสม่ำเสมอ"],
+];
+
+// ตัวที่อยากให้ค้างรออนุมัติ (ไว้ทดสอบหน้าแอดมิน) / ถูกปฏิเสธ / รับเลี้ยงแล้ว (อ้างอิงลำดับในรายการ เริ่มที่ 0)
+const PENDING = new Set([5, 13, 22, 33]);
+const REJECTED = new Map([[40, "รูปภาพไม่ชัดเจน กรุณาอัปโหลดรูปใหม่"]]);
+const ADOPTED = new Set([2, 17]);
+
 async function main() {
-  await prisma.application.deleteMany();
-  await prisma.pet.deleteMany();
-  await prisma.user.deleteMany();
+  const shelters = await prisma.user.findMany({ where: { role: "SHELTER" }, orderBy: { id: "asc" } });
+  if (!shelters.length) {
+    console.error("ไม่พบผู้ใช้บทบาท SHELTER กรุณารัน seed เดิมหรือสมัครศูนย์พักพิงก่อน");
+    return;
+  }
 
-  const password = await bcrypt.hash("password123", 10);
-  const mk = (email: string, name: string, role: "ADMIN" | "SHELTER" | "ADOPTER") =>
-    prisma.user.create({ data: { email, name, role, password } });
+  let added = 0, skipped = 0;
+  for (const [i, r] of rows.entries()) {
+    const [name, species, breed, ageMonths, gender, size, province, isVaccinated, isNeutered, healthNotes, description] = r;
+    const postedById = shelters[i % shelters.length].id;
 
-  await mk("admin@petrescue.test", "Admin", "ADMIN");
-  const s1 = await mk("shelter1@petrescue.test", "บ้านพักใจ เชียงใหม่", "SHELTER");
-  const s2 = await mk("shelter2@petrescue.test", "ศูนย์พักพิงสุนัขกรุงเทพ", "SHELTER");
-  const a1 = await mk("somchai@petrescue.test", "สมชาย ใจดี", "ADOPTER");
-  const a2 = await mk("somying@petrescue.test", "สมหญิง รักสัตว์", "ADOPTER");
-  await mk("adopter3@petrescue.test", "มานะ อดทน", "ADOPTER");
+    if (await prisma.pet.findFirst({ where: { name, postedById } })) { skipped++; continue; }
 
-  const img = (n: number) => `https://picsum.photos/seed/pet${n}/600/450`;
-  const base = { isVaccinated: true, isNeutered: false, description: "ขี้อ้อน เข้ากับคนและสัตว์อื่นได้ดี", imageUrls: [] as string[] };
-  const data = [
-    { name: "ถั่วแดง", species: "DOG", ageMonths: 8, gender: "MALE", size: "MEDIUM", province: "เชียงใหม่", postedById: s1.id },
-    { name: "มะลิ", species: "CAT", ageMonths: 14, gender: "FEMALE", size: "SMALL", province: "กรุงเทพมหานคร", postedById: s2.id },
-    { name: "บิ๊กบอส", species: "DOG", ageMonths: 60, gender: "MALE", size: "LARGE", province: "ขอนแก่น", postedById: s1.id, isNeutered: true },
-    { name: "ปุยฝ้าย", species: "RABBIT", ageMonths: 10, gender: "FEMALE", size: "SMALL", province: "ภูเก็ต", postedById: s2.id },
-    { name: "ส้มโอ", species: "CAT", ageMonths: 3, gender: "UNKNOWN", size: "SMALL", province: "เชียงใหม่", postedById: s1.id, isVaccinated: false },
-    { name: "ลูกนก", species: "BIRD", ageMonths: 24, gender: "UNKNOWN", size: "SMALL", province: "กรุงเทพมหานคร", postedById: s2.id },
-  ] as const;
-
-  const pets = [];
-  for (const [i, p] of data.entries())
-    pets.push(await prisma.pet.create({ data: { ...base, ...p, approval: "APPROVED", imageUrls: [img(i + 1), img(i + 11)] } }));
-
-  const app = (petId: number, applicantId: number, status: "PENDING" | "APPROVED" | "REJECTED") =>
-    prisma.application.create({ data: { petId, applicantId, status, reason: "อยากมีเพื่อนในบ้านและพร้อมดูแลตลอดชีวิต", housingType: "บ้านเดี่ยว", hasExperience: true } });
-
-  // สัตว์ที่รอแอดมินอนุมัติ (ไว้ลองหน้าอนุมัติสัตว์)
-  await prisma.pet.create({ data: { ...base, name: "น้ำตาล", species: "DOG", ageMonths: 5, gender: "FEMALE", size: "SMALL", province: "เชียงใหม่", postedById: s1.id, approval: "PENDING", imageUrls: [img(21)] } });
-
-  await app(pets[0].id, a1.id, "PENDING");
-  await app(pets[0].id, a2.id, "PENDING");
-  await app(pets[1].id, a1.id, "REJECTED");
-  await app(pets[2].id, a2.id, "APPROVED");
-  await prisma.pet.update({ where: { id: pets[2].id }, data: { status: "ADOPTED" } });
-  console.log("Seed complete");
+    const approval = REJECTED.has(i) ? "REJECTED" : PENDING.has(i) ? "PENDING" : "APPROVED";
+    await prisma.pet.create({
+      data: {
+        name, species, breed, ageMonths, gender, size, province, isVaccinated, isNeutered,
+        healthNotes, description, postedById,
+        imageUrls: [`https://picsum.photos/seed/pet${100 + i}/600/450`, `https://picsum.photos/seed/pet${200 + i}/600/450`],
+        approval,
+        reviewNote: REJECTED.get(i) ?? null,
+        reviewedAt: approval === "PENDING" ? null : new Date(),
+        status: ADOPTED.has(i) && approval === "APPROVED" ? "ADOPTED" : "AVAILABLE",
+        createdAt: new Date(Date.now() - ((i % 45) + 1) * 86_400_000), // กระจายวันที่ลงประกาศย้อนหลัง
+      },
+    });
+    added++;
+  }
+  console.log(`เพิ่มสัตว์ ${added} ตัว, ข้าม ${skipped} ตัว (รวมในรายการ ${rows.length} ตัว)`);
 }
 
-main().finally(() => prisma.$disconnect());
+main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());
