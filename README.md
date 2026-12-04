@@ -154,18 +154,6 @@ cd client && npm run build
 cd server && npm run typecheck
 ```
 
-## 🔄 อัปเดตโค้ดล่าสุดจาก GitHub (สำหรับคนที่ clone ไปแล้ว)
-
-```bash
-git pull
-cd client && npm install
-cd ../server && npm install
-npx prisma generate --config prisma7.config.ts
-npx prisma migrate deploy --config prisma7.config.ts
-```
-
-ไฟล์ `.env` ของคุณจะไม่ถูกแตะต้อง ไม่ต้องรัน `npm run seed` ใหม่ (เพราะจะลบข้อมูลเดิม)
-
 ## 🔑 บัญชีทดลอง (จาก seed)
 
 รหัสผ่านทุกบัญชี: `password123`
