@@ -1,20 +1,95 @@
 @import url("https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
-@theme {
+/* DaisyUI v5: ปิดธีมสำเร็จรูป ใช้ธีม PetRescue ที่กำหนดเองด้านล่าง (สลับผ่าน Zustand: store/ui.ts) */
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "petrescue";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f6f8f5;
+  --color-base-300: #dde5df;
+  --color-base-content: #12373a;
+  --color-primary: #2f7d5b;
+  --color-primary-content: #ffffff;
+  --color-secondary: #12373a;
+  --color-secondary-content: #f6f8f5;
+  --color-accent: #f4b63f;
+  --color-accent-content: #12373a;
+  --color-neutral: #12373a;
+  --color-neutral-content: #f6f8f5;
+  --color-info: #0ea5e9;
+  --color-info-content: #ffffff;
+  --color-success: #2f7d5b;
+  --color-success-content: #ffffff;
+  --color-warning: #f4b63f;
+  --color-warning-content: #12373a;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "petrescue-dark";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #1b2b2d;
+  --color-base-200: #121e20;
+  --color-base-300: #2b3f41;
+  --color-base-content: #e6efe9;
+  --color-primary: #4fb68a;
+  --color-primary-content: #06231a;
+  --color-secondary: #e6efe9;
+  --color-secondary-content: #121e20;
+  --color-accent: #f4b63f;
+  --color-accent-content: #2a1d00;
+  --color-neutral: #2b3f41;
+  --color-neutral-content: #e6efe9;
+  --color-info: #38bdf8;
+  --color-info-content: #04202e;
+  --color-success: #4fb68a;
+  --color-success-content: #06231a;
+  --color-warning: #f4b63f;
+  --color-warning-content: #2a1d00;
+  --color-error: #f87171;
+  --color-error-content: #2d0606;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ชื่อสีเดิม (ink/paper/leaf/...) ผูกกับ token ของ DaisyUI เพื่อให้เปลี่ยนตามธีมอัตโนมัติ */
+@theme inline {
   --font-sans: "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Mitr", "Noto Sans Thai", sans-serif;
-  --color-ink: #12373a;
-  --color-paper: #f6f8f5;
-  --color-leaf: #2f7d5b;
-  --color-marigold: #f4b63f;
-  --color-line: #dde5df;
+  --color-ink: var(--color-base-content);
+  --color-paper: var(--color-base-200);
+  --color-leaf: var(--color-primary);
+  --color-marigold: var(--color-accent);
+  --color-line: var(--color-base-300);
 }
 
 @layer base {
-  *, ::after, ::before { border-color: var(--color-line); }
-  body { margin: 0; background: var(--color-paper); color: var(--color-ink); }
-  :focus-visible { outline: 2px solid var(--color-marigold); outline-offset: 2px; }
+  *, ::after, ::before { border-color: var(--color-base-300); }
+  body { margin: 0; background: var(--color-base-200); color: var(--color-base-content); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

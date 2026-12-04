@@ -1,18 +1,19 @@
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../store/auth";
+import { useUI } from "../store/ui";
 import Avatar from "./Avatar";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `border-b-2 py-1 text-sm font-medium transition-colors ${
-    isActive ? "border-marigold text-ink" : "border-transparent text-ink/60 hover:text-ink"
-  }`;
+  `btn btn-ghost btn-sm rounded-full ${isActive ? "btn-active font-semibold" : "font-medium text-base-content/70"}`;
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const theme = useUI((s) => s.theme);
+  const toggleTheme = useUI((s) => s.toggleTheme);
   return (
-    <nav className="sticky top-0 z-20 border-b bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-        <Link to="/" className="font-display text-xl">🐾 PetRescue</Link>
+    <nav className="navbar sticky top-0 z-20 flex-wrap gap-x-2 gap-y-1 border-b bg-base-200/90 px-4 backdrop-blur">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 gap-y-1">
+        <Link to="/" className="mr-4 font-display text-xl">🐾 PetRescue</Link>
         <NavLink to="/pets" className={linkClass}>สัตว์ทั้งหมด</NavLink>
         {user?.role === "ADOPTER" && <>
           <NavLink to="/favorites" className={linkClass}>ที่ถูกใจ</NavLink>
@@ -25,20 +26,21 @@ export default function Navbar() {
           <NavLink to="/admin/users" className={linkClass}>ผู้ใช้</NavLink>
         </>}
         <span className="ml-auto" />
+        <button type="button" onClick={toggleTheme} className="btn btn-ghost btn-circle btn-sm"
+          aria-label={theme === "light" ? "สลับเป็นธีมมืด" : "สลับเป็นธีมสว่าง"}
+          title={theme === "light" ? "ธีมมืด" : "ธีมสว่าง"}>
+          {theme === "light" ? "🌙" : "☀️"}
+        </button>
         {user ? (
-          <div className="flex items-center gap-3">
-            <Link to="/profile" className="flex items-center gap-2 text-sm font-medium hover:underline">
-              <Avatar name={user.name} url={user.avatarUrl} size={32} />
+          <div className="flex items-center gap-2">
+            <Link to="/profile" className="btn btn-ghost btn-sm rounded-full">
+              <Avatar name={user.name} url={user.avatarUrl} size={28} />
               <span className="hidden sm:inline">{user.name}</span>
             </Link>
-            <button onClick={logout} className="rounded-full border px-4 py-1.5 text-sm transition-colors hover:bg-white">
-              ออกจากระบบ
-            </button>
+            <button onClick={logout} className="btn btn-outline btn-sm rounded-full">ออกจากระบบ</button>
           </div>
         ) : (
-          <Link to="/login" className="rounded-full bg-ink px-5 py-1.5 text-sm font-medium text-paper transition-colors hover:bg-leaf">
-            เข้าสู่ระบบ
-          </Link>
+          <Link to="/login" className="btn btn-neutral btn-sm rounded-full">เข้าสู่ระบบ</Link>
         )}
       </div>
     </nav>

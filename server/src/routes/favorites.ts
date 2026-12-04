@@ -2,7 +2,10 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { auth, requireRole } from "../middleware/auth";
 
+import { validateIdParams } from "../lib/idParam";
+
 const router = Router();
+validateIdParams(router);
 router.use(auth, requireRole("ADOPTER"));
 
 // รายการสัตว์ที่ถูกใจ (ส่งกลับเป็น Pet[])

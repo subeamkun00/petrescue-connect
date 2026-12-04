@@ -3,7 +3,10 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { auth, requireRole } from "../middleware/auth";
 
+import { validateIdParams } from "../lib/idParam";
+
 const router = Router();
+validateIdParams(router);
 router.use(auth, requireRole("ADMIN"));
 
 router.get("/", async (_req, res) => {

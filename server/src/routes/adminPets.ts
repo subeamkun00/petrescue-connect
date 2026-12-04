@@ -4,7 +4,10 @@ import { prisma } from "../lib/prisma";
 import { auth, requireRole } from "../middleware/auth";
 
 // แอดมินดูแลเฉพาะ "การอนุมัติเพิ่มสัตว์" และผู้ใช้ — ไม่ยุ่งกับคำขอรับเลี้ยง
+import { validateIdParams } from "../lib/idParam";
+
 const router = Router();
+validateIdParams(router);
 router.use(auth, requireRole("ADMIN"));
 
 // GET /admin/pets/stats  การ์ดสถิติใน Dashboard

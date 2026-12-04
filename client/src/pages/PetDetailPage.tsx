@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useAuth } from "../store/auth";
 import FavoriteButton from "../components/FavoriteButton";
+import { getErrorMessage } from "../lib/error";
+import { SkeletonList, ErrorBox } from "../components/QueryState";
+import type { Pet } from "../types";
 
 const SPECIES: Record<string, string> = { DOG: "สุนัข", CAT: "แมว", RABBIT: "กระต่าย", BIRD: "นก", OTHER: "อื่น ๆ" };
 const GENDER: Record<string, string> = { MALE: "ผู้", FEMALE: "เมีย", UNKNOWN: "ไม่ทราบเพศ" };
@@ -23,9 +27,9 @@ export default function PetDetailPage() {
   const [img, setImg] = useState(0);
   const [form, setForm] = useState({ reason: "", housingType: "บ้านเดี่ยว", hasExperience: false });
 
-  const { data: pet, isLoading } = useQuery({
+  const { data: pet, isLoading, isError, error, refetch } = useQuery<Pet>({
     queryKey: ["pet", id],
-    queryFn: () => api.get(`/pets/${id}`).then((r) => r.data),
+    queryFn: () => api.get<Pet>(`/pets/${id}`).then((r) => r.data),
   });
 
   const apply = useMutation({
@@ -34,19 +38,25 @@ export default function PetDetailPage() {
       alert("ส่งคำขอเรียบร้อย รอการพิจารณา");
       qc.invalidateQueries({ queryKey: ["my-applications"] });
     },
-    onError: (e: any) => alert(e.response?.data?.message ?? "เกิดข้อผิดพลาด"),
+    onError: (e: unknown) => alert(getErrorMessage(e)),
   });
 
-  if (isLoading) return <p className="p-8">กำลังโหลด...</p>;
+  if (isLoading) return <div className="p-8"><SkeletonList count={3} /></div>;
+  if (isError) {
+    return isAxiosError(error) && error.response?.status === 404
+      ? <p className="p-8">ไม่พบสัตว์ตัวนี้</p>
+      : <div className="p-8"><ErrorBox error={error} onRetry={refetch} /></div>;
+  }
   if (!pet) return <p className="p-8">ไม่พบสัตว์ตัวนี้</p>;
 
   return (
     <div className="mx-auto grid max-w-5xl gap-8 p-4 md:grid-cols-2">
       <div>
-        <img src={pet.imageUrls[img]} alt={pet.name} className="h-80 w-full rounded-xl object-cover" />
+        <img src={pet.imageUrls[img]} alt={pet.name} className="h-80 w-full rounded-box object-cover" />
         <div className="mt-2 flex gap-2">
           {pet.imageUrls.map((u: string, i: number) => (
-            <img key={u} src={u} onClick={() => setImg(i)} className="h-16 w-16 cursor-pointer rounded object-cover" />
+            <img key={u} src={u} alt={`${pet.name} ${i + 1}`} onClick={() => setImg(i)}
+              className={`h-16 w-16 cursor-pointer rounded-field object-cover ${i === img ? "ring-2 ring-primary" : "opacity-80 hover:opacity-100"}`} />
           ))}
         </div>
       </div>
@@ -56,13 +66,14 @@ export default function PetDetailPage() {
           <FavoriteButton petId={pet.id} />
         </div>
         {pet.approval !== "APPROVED" && (
-          <p className="rounded bg-amber-100 px-3 py-2 text-sm text-amber-800">
-            {pet.approval === "PENDING" ? "โพสต์นี้รอแอดมินตรวจสอบ ยังไม่แสดงต่อสาธารณะ" : `โพสต์นี้ไม่ได้รับอนุมัติ${pet.reviewNote ? `: ${pet.reviewNote}` : ""}`}
-          </p>
+          <div role="alert" className="alert alert-warning alert-soft text-sm">
+            <span>{pet.approval === "PENDING" ? "โพสต์นี้รอแอดมินตรวจสอบ ยังไม่แสดงต่อสาธารณะ" : `โพสต์นี้ไม่ได้รับอนุมัติ${pet.reviewNote ? `: ${pet.reviewNote}` : ""}`}</span>
+          </div>
         )}
-        <p className="text-gray-600">📍 {pet.province} • {STATUS[pet.status] ?? pet.status}</p>
+        <p className="text-base-content/70">📍 {pet.province} • {STATUS[pet.status] ?? pet.status}</p>
 
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border bg-white p-4 text-sm">
+        <div className="card card-border bg-base-100">
+        <dl className="card-body grid grid-cols-2 gap-x-4 gap-y-2 p-4 text-sm">
           {([
             ["ชนิด", SPECIES[pet.species] ?? pet.species],
             ["สายพันธุ์", pet.breed || "ไม่ระบุสายพันธุ์"],
@@ -76,12 +87,13 @@ export default function PetDetailPage() {
             </div>
           ))}
         </dl>
+        </div>
 
         <div className="flex flex-wrap gap-2 text-sm">
-          <span className={`rounded-full px-3 py-1 ${pet.isVaccinated ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"}`}>
+          <span className={`badge badge-lg ${pet.isVaccinated ? "badge-success badge-soft" : "badge-ghost"}`}>
             {pet.isVaccinated ? "✓ ฉีดวัคซีนแล้ว" : "ยังไม่ฉีดวัคซีน"}
           </span>
-          <span className={`rounded-full px-3 py-1 ${pet.isNeutered ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"}`}>
+          <span className={`badge badge-lg ${pet.isNeutered ? "badge-success badge-soft" : "badge-ghost"}`}>
             {pet.isNeutered ? "✓ ทำหมันแล้ว" : "ยังไม่ทำหมัน"}
           </span>
         </div>
@@ -96,24 +108,27 @@ export default function PetDetailPage() {
             <p className="whitespace-pre-line text-sm">{pet.healthNotes}</p>
           </div>
         )}
-        <p className="text-sm text-gray-500">ผู้โพสต์: {pet.postedBy.name} {pet.postedBy.phone}</p>
+        <p className="text-sm text-base-content/60">ผู้โพสต์: {pet.postedBy?.name} {pet.postedBy?.phone}</p>
 
         {!user ? (
-          <Link to="/login" className="underline">เข้าสู่ระบบเพื่อยื่นคำขอรับเลี้ยง</Link>
+          <Link to="/login" className="btn btn-primary btn-sm rounded-full">เข้าสู่ระบบเพื่อยื่นคำขอรับเลี้ยง</Link>
         ) : user.role === "ADOPTER" && pet.approval === "APPROVED" && pet.status === "AVAILABLE" ? (
-          <div className="space-y-2 rounded-xl border p-4">
-            <h2 className="font-semibold">ยื่นคำขอรับเลี้ยง</h2>
-            <textarea className="w-full rounded border p-2" rows={3} placeholder="เหตุผล (อย่างน้อย 10 ตัวอักษร)"
+          <div className="card card-border bg-base-100">
+           <div className="card-body gap-2 p-4">
+            <h2 className="card-title text-base">ยื่นคำขอรับเลี้ยง</h2>
+            <textarea className="textarea w-full" rows={3} placeholder="เหตุผล (อย่างน้อย 10 ตัวอักษร)"
               value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-            <select className="w-full rounded border p-2" value={form.housingType}
+            <select className="select w-full" value={form.housingType}
               onChange={(e) => setForm({ ...form, housingType: e.target.value })}>
               <option>บ้านเดี่ยว</option><option>ทาวน์เฮาส์</option><option>คอนโด/อพาร์ตเมนต์</option>
             </select>
-            <label className="flex gap-2"><input type="checkbox" checked={form.hasExperience}
+            <label className="label cursor-pointer justify-start gap-2 text-base-content"><input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={form.hasExperience}
               onChange={(e) => setForm({ ...form, hasExperience: e.target.checked })} /> เคยเลี้ยงสัตว์มาก่อน</label>
-            <button className="rounded bg-emerald-600 px-4 py-2 text-white" disabled={apply.isPending} onClick={() => apply.mutate()}>
+            <button className="btn btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
+              {apply.isPending && <span className="loading loading-spinner loading-sm" />}
               ส่งคำขอ
             </button>
+           </div>
           </div>
         ) : null}
       </div>

@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import Avatar from "../components/Avatar";
+import type { Pet, AdminPet, AdminUser } from "../types";
+
+type DetailRow = Partial<Pet & AdminUser>;
 
 type Stats = { pets: number; adopted: number; pendingPets: number; users: number };
 type Kind = "pets" | "adopted" | "pending" | "users";
@@ -18,19 +21,19 @@ const SPECIES: Record<string, string> = { DOG: "สุนัข", CAT: "แม�
 const GENDER: Record<string, string> = { MALE: "ผู้", FEMALE: "เมีย", UNKNOWN: "ไม่ทราบเพศ" };
 const SIZE: Record<string, string> = { SMALL: "เล็ก", MEDIUM: "กลาง", LARGE: "ใหญ่" };
 const STATUS: Record<string, { text: string; cls: string }> = {
-  AVAILABLE: { text: "พร้อมให้รับเลี้ยง", cls: "bg-emerald-100 text-emerald-800" },
-  PENDING: { text: "กำลังพิจารณา", cls: "bg-amber-100 text-amber-800" },
-  ADOPTED: { text: "ได้บ้านแล้ว", cls: "bg-sky-100 text-sky-800" },
+  AVAILABLE: { text: "พร้อมให้รับเลี้ยง", cls: "badge-success" },
+  PENDING: { text: "กำลังพิจารณา", cls: "badge-warning" },
+  ADOPTED: { text: "ได้บ้านแล้ว", cls: "badge-info" },
 };
 const APPROVAL: Record<string, { text: string; cls: string }> = {
-  PENDING: { text: "รอตรวจสอบ", cls: "bg-amber-100 text-amber-800" },
-  APPROVED: { text: "อนุมัติแล้ว", cls: "bg-emerald-100 text-emerald-800" },
-  REJECTED: { text: "ไม่อนุมัติ", cls: "bg-red-100 text-red-800" },
+  PENDING: { text: "รอตรวจสอบ", cls: "badge-warning" },
+  APPROVED: { text: "อนุมัติแล้ว", cls: "badge-success" },
+  REJECTED: { text: "ไม่อนุมัติ", cls: "badge-error" },
 };
 const ROLE: Record<string, { text: string; cls: string }> = {
-  ADMIN: { text: "ผู้ดูแลระบบ", cls: "bg-purple-100 text-purple-800" },
-  SHELTER: { text: "ศูนย์พักเลี้ยง", cls: "bg-emerald-100 text-emerald-800" },
-  ADOPTER: { text: "ผู้สนใจรับเลี้ยง", cls: "bg-gray-100 text-gray-700" },
+  ADMIN: { text: "ผู้ดูแลระบบ", cls: "badge-secondary" },
+  SHELTER: { text: "ศูนย์พักเลี้ยง", cls: "badge-success" },
+  ADOPTER: { text: "ผู้สนใจรับเลี้ยง", cls: "badge-neutral" },
 };
 
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "-");
@@ -40,10 +43,10 @@ function formatAge(m: number) {
   return r ? `${y} ปี ${r} เดือน` : `${y} ปี`;
 }
 const Badge = ({ t }: { t: { text: string; cls: string } }) => (
-  <span className={`rounded-full px-2 py-0.5 text-xs ${t.cls}`}>{t.text}</span>
+  <span className={`badge badge-soft badge-sm ${t.cls}`}>{t.text}</span>
 );
 
-function PetRow({ p, kind }: { p: any; kind: Kind }) {
+function PetRow({ p, kind }: { p: AdminPet; kind: Kind }) {
   const adopter = p.applications?.[0];
   return (
     <div className="flex gap-3 border-b py-3 text-sm last:border-b-0">
@@ -77,7 +80,7 @@ function PetRow({ p, kind }: { p: any; kind: Kind }) {
   );
 }
 
-function UserRow({ u }: { u: any }) {
+function UserRow({ u }: { u: AdminUser }) {
   return (
     <div className="flex gap-3 border-b py-3 text-sm last:border-b-0">
       <Avatar name={u.name} url={u.avatarUrl} size={48} />
@@ -97,9 +100,9 @@ function UserRow({ u }: { u: any }) {
 
 function DetailModal({ card, onClose }: { card: (typeof cards)[number]; onClose: () => void }) {
   const [q, setQ] = useState("");
-  const { data = [], isLoading, error } = useQuery<any[]>({
+  const { data = [], isLoading, error } = useQuery<DetailRow[]>({
     queryKey: ["admin-stats-detail", card.kind],
-    queryFn: () => api.get(`/admin/pets/stats/${card.kind}`).then((r) => r.data),
+    queryFn: () => api.get<DetailRow[]>(`/admin/pets/stats/${card.kind}`).then((r) => r.data),
   });
 
   useEffect(() => {
@@ -132,32 +135,32 @@ function DetailModal({ card, onClose }: { card: (typeof cards)[number]; onClose:
   }, [data, card.kind]);
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
+    <div className="modal modal-open"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="stat-modal-title"
-        className="my-4 flex max-h-[88vh] w-full max-w-3xl flex-col rounded-xl bg-paper shadow-xl">
+        className="modal-box flex max-h-[88vh] w-full max-w-3xl flex-col p-0">
         <div className="border-b p-5 pb-3">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 id="stat-modal-title" className="font-display text-xl">{card.icon} {card.title} ({isLoading ? "…" : data.length})</h2>
               {summary && <p className="mt-1 text-sm text-ink/60">{summary}</p>}
             </div>
-            <button type="button" aria-label="ปิด" onClick={onClose} className="h-8 w-8 shrink-0 rounded-full text-xl leading-none hover:bg-white">×</button>
+            <button type="button" aria-label="ปิด" onClick={onClose} className="btn btn-ghost btn-circle btn-sm shrink-0 text-xl leading-none">×</button>
           </div>
-          <input className="mt-3 w-full rounded-xl border bg-white px-3 py-2 text-sm" placeholder="ค้นหาจากชื่อ อีเมล สายพันธุ์ จังหวัด…"
+          <input className="input mt-3 w-full" placeholder="ค้นหาจากชื่อ อีเมล สายพันธุ์ จังหวัด…"
             value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
 
         <div className="flex-1 overflow-y-auto px-5">
-          {isLoading && <p className="py-6 text-center text-ink/60">กำลังโหลด…</p>}
-          {error && <p className="py-6 text-center text-red-600">โหลดข้อมูลไม่สำเร็จ</p>}
+          {isLoading && <div className="py-6 text-center"><span className="loading loading-spinner loading-md text-primary" aria-label="กำลังโหลด" /></div>}
+          {error && <div role="alert" className="alert alert-error alert-soft my-4"><span>โหลดข้อมูลไม่สำเร็จ</span></div>}
           {!isLoading && !error && filtered.length === 0 && <p className="py-6 text-center text-ink/60">ไม่มีรายการ</p>}
-          {filtered.map((x) => card.kind === "users" ? <UserRow key={x.id} u={x} /> : <PetRow key={x.id} p={x} kind={card.kind} />)}
+          {filtered.map((x) => card.kind === "users" ? <UserRow key={x.id} u={x as AdminUser} /> : <PetRow key={x.id} p={x as AdminPet} kind={card.kind} />)}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t p-4">
-          {card.manage ? <Link to={card.manage.to} className="text-sm text-leaf underline">{card.manage.text} →</Link> : <span />}
-          <button className="rounded-full border bg-white px-5 py-1.5 text-sm" onClick={onClose}>ปิด</button>
+          {card.manage ? <Link to={card.manage.to} className="link link-primary text-sm">{card.manage.text} →</Link> : <span />}
+          <button className="btn btn-outline btn-sm rounded-full" onClick={onClose}>ปิด</button>
         </div>
       </div>
     </div>
@@ -178,10 +181,10 @@ export default function AdminDashboardPage() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {cards.map((c) => (
           <button key={c.key} type="button" onClick={() => setOpenKind(c.kind)}
-            className="rounded-xl border bg-white p-4 text-left shadow-sm transition hover:shadow-lg focus-visible:shadow-lg">
+            className="card card-border bg-base-100 p-4 text-left shadow-sm transition hover:shadow-lg focus-visible:shadow-lg">
             <div className="text-3xl">{c.icon}</div>
             <div className="mt-2 text-3xl font-bold">{isLoading ? "…" : data?.[c.key] ?? 0}</div>
-            <div className="text-sm text-gray-500">{c.label}</div>
+            <div className="text-sm text-base-content/60">{c.label}</div>
             <div className="mt-1 text-xs text-leaf">กดเพื่อดูรายละเอียด</div>
           </button>
         ))}

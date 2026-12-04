@@ -5,7 +5,10 @@ import { prisma } from "../lib/prisma";
 import { auth, optionalAuth, requireRole } from "../middleware/auth";
 import { imageUpload } from "../lib/uploads";
 
+import { validateIdParams } from "../lib/idParam";
+
 const router = Router();
+validateIdParams(router);
 
 // GET /pets?search=&species=&size=&gender=&province=&vaccinated=&minAge=&maxAge=&status=&sort=&page=
 router.get("/", async (req, res) => {

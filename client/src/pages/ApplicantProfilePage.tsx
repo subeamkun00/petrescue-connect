@@ -2,12 +2,13 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import Avatar from "../components/Avatar";
+import { SkeletonList, ErrorBox } from "../components/QueryState";
 
 const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
-  PENDING: { text: "รอพิจารณา", cls: "bg-amber-100 text-amber-800" },
-  APPROVED: { text: "อนุมัติแล้ว", cls: "bg-emerald-100 text-emerald-800" },
-  REJECTED: { text: "ปฏิเสธ", cls: "bg-red-100 text-red-800" },
-  CANCELLED: { text: "ยกเลิก", cls: "bg-gray-100 text-gray-600" },
+  PENDING: { text: "รอพิจารณา", cls: "badge-warning" },
+  APPROVED: { text: "อนุมัติแล้ว", cls: "badge-success" },
+  REJECTED: { text: "ปฏิเสธ", cls: "badge-error" },
+  CANCELLED: { text: "ยกเลิก", cls: "badge-neutral" },
 };
 
 type Data = {
@@ -27,27 +28,27 @@ const fmt = (d: string) => new Date(d).toLocaleDateString("th-TH", { day: "numer
 
 export default function ApplicantProfilePage() {
   const { id } = useParams();
-  const { data, isLoading, error } = useQuery<Data>({
+  const { data, isLoading, error, refetch } = useQuery<Data>({
     queryKey: ["applicant", id],
     queryFn: () => api.get(`/applications/applicants/${id}`).then((r) => r.data),
     retry: false,
   });
 
-  if (isLoading) return <p className="p-6">กำลังโหลด…</p>;
+  if (isLoading) return <div className="mx-auto max-w-3xl p-6"><SkeletonList count={3} /></div>;
   if (error || !data)
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <p className="mb-3 text-red-600">{(error as any)?.response?.data?.message ?? "โหลดข้อมูลไม่สำเร็จ"}</p>
-        <Link to="/shelter" className="underline">← กลับ</Link>
+        <ErrorBox error={error} onRetry={refetch} />
+        <Link to="/shelter" className="link mt-3 inline-block">← กลับ</Link>
       </div>
     );
 
   const { applicant: a, history, applications } = data;
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4">
-      <Link to="/shelter" className="text-sm underline">← กลับไปหน้าจัดการ</Link>
+      <Link to="/shelter" className="link text-sm">← กลับไปหน้าจัดการ</Link>
 
-      <section className="flex flex-col gap-4 rounded-xl border bg-white p-5 sm:flex-row sm:items-center">
+      <section className="card card-border flex-col gap-4 bg-base-100 p-5 sm:flex-row sm:items-center">
         <Avatar name={a.name} url={a.avatarUrl} size={88} />
         <div className="space-y-1">
           <h1 className="font-display text-2xl">{a.name}</h1>
@@ -65,12 +66,12 @@ export default function ApplicantProfilePage() {
 
       <section>
         <h2 className="mb-2 font-semibold">ประวัติการขอรับเลี้ยง (ทุกศูนย์)</h2>
-        <div className="grid grid-cols-4 gap-2 text-center text-sm">
+        <div className="stats w-full border bg-base-100">
           {([["ทั้งหมด", history.total], ["อนุมัติ", history.approved], ["ปฏิเสธ", history.rejected], ["รอพิจารณา", history.pending]] as const)
             .map(([label, n]) => (
-              <div key={label} className="rounded-lg border bg-white p-3">
-                <div className="text-xl font-semibold">{n}</div>
-                <div className="text-ink/60">{label}</div>
+              <div key={label} className="stat place-items-center px-2">
+                <div className="stat-value text-xl">{n}</div>
+                <div className="stat-desc">{label}</div>
               </div>
             ))}
         </div>
@@ -80,11 +81,11 @@ export default function ApplicantProfilePage() {
         <h2 className="mb-2 font-semibold">คำขอที่ส่งมาหาศูนย์ของคุณ ({applications.length})</h2>
         <div className="space-y-3">
           {applications.map((ap) => (
-            <div key={ap.id} className="rounded-lg border bg-white p-3 text-sm">
+            <div key={ap.id} className="card card-border bg-base-100 p-3 text-sm">
               <div className="mb-1 flex items-center gap-2">
-                {ap.pet.imageUrls[0] && <img src={ap.pet.imageUrls[0]} alt={ap.pet.name} className="h-10 w-10 rounded object-cover" />}
+                {ap.pet.imageUrls[0] && <img src={ap.pet.imageUrls[0]} alt={ap.pet.name} className="h-10 w-10 rounded-field object-cover" />}
                 <b>{ap.pet.name}</b>
-                <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_LABEL[ap.status]?.cls}`}>{STATUS_LABEL[ap.status]?.text}</span>
+                <span className={`badge badge-soft badge-sm ${STATUS_LABEL[ap.status]?.cls ?? ""}`}>{STATUS_LABEL[ap.status]?.text}</span>
                 <span className="ml-auto text-xs text-ink/50">{fmt(ap.createdAt)}</span>
               </div>
               <p className="text-ink/80">{ap.reason}</p>

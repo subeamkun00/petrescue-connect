@@ -87,11 +87,14 @@ model Pet {
   approval     PetApproval   @default(PENDING)
   reviewNote   String?
   reviewedAt   DateTime?
-  postedBy     User          @relation(fields: [postedById], references: [id])
+  postedBy     User          @relation(fields: [postedById], references: [id], onDelete: Restrict)
   postedById   Int
   applications Application[]
   favorites    Favorite[]
   createdAt    DateTime      @default(now())
+
+  @@index([postedById])
+  @@index([approval, status, species])
 }
 
 model Application {
@@ -109,6 +112,7 @@ model Application {
   reviewedAt    DateTime?
 
   @@unique([petId, applicantId])
+  @@index([applicantId])
 }
 
 model Favorite {
@@ -120,4 +124,5 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@unique([userId, petId])
+  @@index([petId])
 }

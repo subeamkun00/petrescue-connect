@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import Avatar from "../components/Avatar";
+import type { Pet, IncomingApplication } from "../types";
+import { getErrorMessage } from "../lib/error";
+import { SkeletonList, ErrorBox } from "../components/QueryState";
 
 const empty = {
   name: "", species: "DOG", breed: "", gender: "UNKNOWN", size: "MEDIUM",
@@ -12,16 +15,18 @@ const empty = {
 const MAX_IMAGES = 5;
 const MAX_SIZE = 5 * 1024 * 1024; // 5 MB ต่อรูป ให้ตรงกับฝั่ง server
 const APPROVAL_LABEL: Record<string, { text: string; cls: string }> = {
-  PENDING: { text: "รอแอดมินตรวจสอบ", cls: "bg-amber-100 text-amber-800" },
-  APPROVED: { text: "อนุมัติแล้ว", cls: "bg-emerald-100 text-emerald-800" },
-  REJECTED: { text: "ไม่อนุมัติ", cls: "bg-red-100 text-red-800" },
+  PENDING: { text: "รอแอดมินตรวจสอบ", cls: "badge-warning" },
+  APPROVED: { text: "อนุมัติแล้ว", cls: "badge-success" },
+  REJECTED: { text: "ไม่อนุมัติ", cls: "badge-error" },
 };
 const OPTIONS = {
   species: [["DOG", "สุนัข"], ["CAT", "แมว"], ["RABBIT", "กระต่าย"], ["BIRD", "นก"], ["OTHER", "อื่น ๆ"]],
   gender: [["MALE", "ผู้"], ["FEMALE", "เมีย"], ["UNKNOWN", "ไม่ทราบเพศ"]],
   size: [["SMALL", "เล็ก"], ["MEDIUM", "กลาง"], ["LARGE", "ใหญ่"]],
 } as const;
-const input = "w-full rounded border px-3 py-2";
+const input = "input w-full";
+const selectCls = "select w-full";
+const textareaCls = "textarea w-full";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -54,8 +59,16 @@ export default function ShelterPetsPage() {
     setFiles([...files, ...valid.slice(0, Math.max(room, 0))]);
   };
 
-  const { data: pets = [] } = useQuery({ queryKey: ["my-pets"], queryFn: () => api.get("/pets/mine").then((r) => r.data) });
-  const { data: incoming = [] } = useQuery({ queryKey: ["incoming"], queryFn: () => api.get("/applications/incoming").then((r) => r.data) });
+  const petsQ = useQuery<Pet[]>({
+    queryKey: ["my-pets"],
+    queryFn: () => api.get<Pet[]>("/pets/mine").then((r) => r.data),
+  });
+  const incomingQ = useQuery<IncomingApplication[]>({
+    queryKey: ["incoming"],
+    queryFn: () => api.get<IncomingApplication[]>("/applications/incoming").then((r) => r.data),
+  });
+  const pets = petsQ.data ?? [];
+  const incoming = incomingQ.data ?? [];
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["my-pets"] });
@@ -89,7 +102,7 @@ export default function ShelterPetsPage() {
       if (!editingId) alert("ส่งข้อมูลแล้ว รอแอดมินตรวจสอบก่อนแสดงบนเว็บไซต์");
       closeModal(); refresh();
     },
-    onError: (e: any) => alert(e.response?.data?.message ?? "กรอกข้อมูลไม่ครบ"),
+    onError: (e: unknown) => alert(getErrorMessage(e, "กรอกข้อมูลไม่ครบ")),
   });
   const review = useMutation({
     mutationFn: (v: { id: number; status: "APPROVED" | "REJECTED"; shelterNote?: string }) =>
@@ -99,15 +112,23 @@ export default function ShelterPetsPage() {
       refresh(); // อนุมัติแล้วสัตว์เปลี่ยนเป็น ADOPTED
       qc.invalidateQueries({ queryKey: ["pets-stats"] });
     },
-    onError: (e: any) => alert(e.response?.data?.message ?? "เกิดข้อผิดพลาด"),
+    onError: (e: unknown) => alert(getErrorMessage(e)),
   });
   const decide = (id: number, status: "APPROVED" | "REJECTED") => {
     const note = window.prompt("เหตุผล/หมายเหตุถึงผู้ขอ (ไม่บังคับ)") ?? undefined;
     review.mutate({ id, status, shelterNote: note });
   };
-  const remove = useMutation({ mutationFn: (id: number) => api.delete(`/pets/${id}`), onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.delete(`/pets/${id}`),
+    onSuccess: () => {
+      refresh();
+      qc.invalidateQueries({ queryKey: ["incoming"] });   // ใบสมัครของสัตว์ตัวนี้ถูก cascade ลบแล้ว
+      qc.invalidateQueries({ queryKey: ["pets-stats"] });
+    },
+    onError: (e: unknown) => alert(getErrorMessage(e, "ลบไม่สำเร็จ")),
+  });
 
-  const startEdit = (p: any) => {
+  const startEdit = (p: Pet) => {
     setEditingId(p.id);
     setForm({
       name: p.name, species: p.species, breed: p.breed ?? "", gender: p.gender, size: p.size,
@@ -134,24 +155,26 @@ export default function ShelterPetsPage() {
     <div className="mx-auto max-w-4xl space-y-8 p-4">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">จัดการสัตว์</h1>
-        <button className="rounded-full bg-leaf px-5 py-2 font-medium text-white transition-colors hover:bg-ink" onClick={openAdd}>
+        <button className="btn btn-primary rounded-full" onClick={openAdd}>
           + เพิ่มสัตว์
         </button>
       </header>
 
       <section>
         <h2 className="mb-2 text-xl font-semibold">สัตว์ของฉัน ({pets.length})</h2>
-        {pets.length === 0 && <p className="text-sm text-ink/60">ยังไม่มีสัตว์ กดปุ่ม "+ เพิ่มสัตว์" เพื่อเริ่มต้น</p>}
-        {pets.map((p: any) => (
+        {petsQ.isLoading && <SkeletonList count={2} />}
+        {petsQ.isError && <ErrorBox error={petsQ.error} onRetry={petsQ.refetch} />}
+        {!petsQ.isLoading && !petsQ.isError && pets.length === 0 && <p className="text-sm text-base-content/60">ยังไม่มีสัตว์ กดปุ่ม "+ เพิ่มสัตว์" เพื่อเริ่มต้น</p>}
+        {pets.map((p) => (
           <div key={p.id} className="flex justify-between border-b py-2">
             <span>
               {p.name} • {p.species} • {p.status}{" "}
-              <span className={`rounded-full px-2 py-0.5 text-xs ${APPROVAL_LABEL[p.approval].cls}`}>{APPROVAL_LABEL[p.approval].text}</span>
-              {p.approval === "REJECTED" && p.reviewNote && <span className="block text-xs text-red-600">เหตุผล: {p.reviewNote} (แก้ไขแล้วบันทึกเพื่อส่งตรวจใหม่)</span>}
+              <span className={`badge badge-soft badge-sm ${APPROVAL_LABEL[p.approval].cls}`}>{APPROVAL_LABEL[p.approval].text}</span>
+              {p.approval === "REJECTED" && p.reviewNote && <span className="block text-xs text-error">เหตุผล: {p.reviewNote} (แก้ไขแล้วบันทึกเพื่อส่งตรวจใหม่)</span>}
             </span>
             <span className="space-x-3">
-              <button className="text-emerald-700 underline" onClick={() => startEdit(p)}>แก้ไข</button>
-              <button className="text-red-600 underline" onClick={() => confirm("ลบสัตว์ตัวนี้?") && remove.mutate(p.id)}>ลบ</button>
+              <button className="btn btn-ghost btn-xs text-primary" onClick={() => startEdit(p)}>แก้ไข</button>
+              <button className="btn btn-ghost btn-xs text-error" disabled={remove.isPending} onClick={() => confirm("ลบสัตว์ตัวนี้?") && remove.mutate(p.id)}>ลบ</button>
             </span>
           </div>
         ))}
@@ -159,22 +182,24 @@ export default function ShelterPetsPage() {
 
       <section>
         <h2 className="mb-2 text-xl font-semibold">คำขอที่เข้ามา ({incoming.length})</h2>
-        {incoming.map((a: any) => (
+        {incomingQ.isLoading && <SkeletonList count={2} />}
+        {incomingQ.isError && <ErrorBox error={incomingQ.error} onRetry={incomingQ.refetch} />}
+        {incoming.map((a) => (
           <div key={a.id} className="border-b py-2 text-sm">
             <div className="flex items-center gap-2">
               <Avatar name={a.applicant.name} url={a.applicant.avatarUrl} size={36} />
               <span>
                 <b>{a.pet.name}</b> ← {a.applicant.name} ({a.applicant.phone ?? a.applicant.email}) • {a.status}
-                <Link to={`/shelter/applicants/${a.applicant.id}`} className="ml-2 text-emerald-700 underline">ดูโปรไฟล์</Link>
+                <Link to={`/shelter/applicants/${a.applicant.id}`} className="link link-primary ml-2">ดูโปรไฟล์</Link>
               </span>
             </div>
-            <p className="text-gray-500">{a.reason}</p>
-            <p className="text-gray-500">ที่พัก: {a.housingType} • {a.hasExperience ? "เคยเลี้ยงสัตว์" : "ยังไม่เคยเลี้ยง"}</p>
-            {a.shelterNote && <p className="text-gray-500">หมายเหตุ: {a.shelterNote}</p>}
+            <p className="text-base-content/60">{a.reason}</p>
+            <p className="text-base-content/60">ที่พัก: {a.housingType} • {a.hasExperience ? "เคยเลี้ยงสัตว์" : "ยังไม่เคยเลี้ยง"}</p>
+            {a.shelterNote && <p className="text-base-content/60">หมายเหตุ: {a.shelterNote}</p>}
             {a.status === "PENDING" && (
               <div className="mt-1 space-x-2">
-                <button className="rounded bg-emerald-600 px-2 py-1 text-white" disabled={review.isPending} onClick={() => decide(a.id, "APPROVED")}>อนุมัติ</button>
-                <button className="rounded bg-red-600 px-2 py-1 text-white" disabled={review.isPending} onClick={() => decide(a.id, "REJECTED")}>ปฏิเสธ</button>
+                <button className="btn btn-primary btn-xs" disabled={review.isPending} onClick={() => decide(a.id, "APPROVED")}>อนุมัติ</button>
+                <button className="btn btn-error btn-xs" disabled={review.isPending} onClick={() => decide(a.id, "REJECTED")}>ปฏิเสธ</button>
               </div>
             )}
           </div>
@@ -182,15 +207,15 @@ export default function ShelterPetsPage() {
       </section>
 
       {open && (
-        <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center">
+        <div className="modal modal-open">
           <div role="dialog" aria-modal="true" aria-labelledby="pet-modal-title"
-            className="my-4 w-full max-w-2xl rounded-xl bg-paper p-5 shadow-xl">
+            className="modal-box w-full max-w-2xl">
             <div className="mb-4 flex items-start justify-between">
               <h2 id="pet-modal-title" className="font-display text-xl">
                 {editingId ? `แก้ไขข้อมูลสัตว์ #${editingId}` : "เพิ่มสัตว์ที่ต้องการบ้าน"}
               </h2>
               <button type="button" aria-label="ปิด" disabled={save.isPending} onClick={closeModal}
-                className="h-8 w-8 rounded-full text-xl leading-none hover:bg-white">×</button>
+                className="btn btn-ghost btn-circle btn-sm text-xl leading-none">×</button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -203,7 +228,7 @@ export default function ShelterPetsPage() {
                   onChange={(e) => setForm({ ...form, province: e.target.value })} />
               </Field>
               <Field label="ชนิดสัตว์">
-                <select className={input} value={form.species} onChange={(e) => setForm({ ...form, species: e.target.value })}>
+                <select className={selectCls} value={form.species} onChange={(e) => setForm({ ...form, species: e.target.value })}>
                   {OPTIONS.species.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
@@ -212,21 +237,21 @@ export default function ShelterPetsPage() {
                   onChange={(e) => setForm({ ...form, breed: e.target.value })} />
               </Field>
               <Field label="เพศ">
-                <select className={input} value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+                <select className={selectCls} value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
                   {OPTIONS.gender.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
               <Field label="ขนาด">
-                <select className={input} value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })}>
+                <select className={selectCls} value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })}>
                   {OPTIONS.size.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
               <Field label="อายุ" className="sm:col-span-2">
                 <div className="flex items-center gap-2">
-                  <input type="number" min={0} max={40} className="w-24 rounded border px-3 py-2" value={form.ageYears}
+                  <input type="number" min={0} max={40} className="input w-24" value={form.ageYears}
                     onChange={(e) => setForm({ ...form, ageYears: e.target.value })} />
                   <span>ปี</span>
-                  <input type="number" min={0} max={11} className="w-24 rounded border px-3 py-2" value={form.ageMonths}
+                  <input type="number" min={0} max={11} className="input w-24" value={form.ageMonths}
                     onChange={(e) => setForm({ ...form, ageMonths: e.target.value })} />
                   <span>เดือน</span>
                 </div>
@@ -234,23 +259,23 @@ export default function ShelterPetsPage() {
 
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm sm:col-span-2">
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4 accent-[#2f7d5b]" checked={form.isVaccinated}
+                  <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={form.isVaccinated}
                     onChange={(e) => setForm({ ...form, isVaccinated: e.target.checked })} />
                   ฉีดวัคซีนแล้ว
                 </label>
                 <label className="flex items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4 accent-[#2f7d5b]" checked={form.isNeutered}
+                  <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={form.isNeutered}
                     onChange={(e) => setForm({ ...form, isNeutered: e.target.checked })} />
                   ทำหมันแล้ว
                 </label>
               </div>
 
               <Field label="นิสัยและรายละเอียด" className="sm:col-span-2">
-                <textarea rows={3} className={input} placeholder="เช่น ขี้อ้อน เป็นมิตรกับเด็ก ชอบเล่นกับคน"
+                <textarea rows={3} className={textareaCls} placeholder="เช่น ขี้อ้อน เป็นมิตรกับเด็ก ชอบเล่นกับคน"
                   value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </Field>
               <Field label="ข้อมูลสุขภาพเพิ่มเติม (ไม่บังคับ)" className="sm:col-span-2">
-                <textarea rows={2} className={input} placeholder="เช่น แพ้อาหารทะเล เคยผ่าตัดขาหลัง"
+                <textarea rows={2} className={textareaCls} placeholder="เช่น แพ้อาหารทะเล เคยผ่าตัดขาหลัง"
                   value={form.healthNotes} onChange={(e) => setForm({ ...form, healthNotes: e.target.value })} />
               </Field>
 
@@ -259,21 +284,21 @@ export default function ShelterPetsPage() {
                 <div className="flex flex-wrap gap-2">
                   {existing.map((u) => (
                     <div key={u} className="relative">
-                      <img src={u} className="h-20 w-20 rounded object-cover" />
+                      <img src={u} alt="รูปสัตว์" className="h-20 w-20 rounded-field object-cover" />
                       <button type="button" aria-label="ลบรูป" onClick={() => setExisting(existing.filter((x) => x !== u))}
-                        className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-red-600 text-white">×</button>
+                        className="btn btn-error btn-circle btn-xs absolute -right-2 -top-2">×</button>
                     </div>
                   ))}
                   {previews.map((u, i) => (
                     <div key={u} className="relative">
-                      <img src={u} className="h-20 w-20 rounded object-cover" />
+                      <img src={u} alt="รูปสัตว์" className="h-20 w-20 rounded-field object-cover" />
                       <button type="button" aria-label="ลบรูป" onClick={() => setFiles(files.filter((_, j) => j !== i))}
-                        className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-red-600 text-white">×</button>
+                        className="btn btn-error btn-circle btn-xs absolute -right-2 -top-2">×</button>
                     </div>
                   ))}
                 </div>
                 <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={onPickFiles} />
-                <button type="button" className="rounded border bg-white px-3 py-2 text-sm disabled:opacity-50"
+                <button type="button" className="btn btn-outline btn-sm"
                   disabled={existing.length + files.length >= MAX_IMAGES} onClick={() => fileInput.current?.click()}>
                   📷 เลือกรูปจากเครื่อง ({existing.length + files.length}/{MAX_IMAGES})
                 </button>
@@ -281,9 +306,10 @@ export default function ShelterPetsPage() {
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <button className="rounded-full border bg-white px-5 py-2" disabled={save.isPending} onClick={closeModal}>ยกเลิก</button>
-              <button className="rounded-full bg-leaf px-6 py-2 font-medium text-white disabled:opacity-60"
+              <button className="btn btn-outline rounded-full" disabled={save.isPending} onClick={closeModal}>ยกเลิก</button>
+              <button className="btn btn-primary rounded-full"
                 disabled={save.isPending} onClick={() => save.mutate()}>
+                {save.isPending && <span className="loading loading-spinner loading-sm" />}
                 {save.isPending ? "กำลังบันทึก…" : editingId ? "บันทึก" : "เพิ่มสัตว์"}
               </button>
             </div>

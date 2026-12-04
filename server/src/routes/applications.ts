@@ -1,9 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
+import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../lib/prisma";
 import { auth, requireRole } from "../middleware/auth";
 
+import { validateIdParams } from "../lib/idParam";
+
 const router = Router();
+validateIdParams(router);
 
 // ===== Adopter =====
 router.post("/", auth, requireRole("ADOPTER"), async (req, res) => {
@@ -109,6 +113,10 @@ router.patch("/:id/review", auth, requireRole("SHELTER"), async (req, res) => {
   } catch (e) {
     if (e instanceof Error && e.message === "NOT_FOUND") return res.status(404).json({ message: "ไม่พบคำขอนี้" });
     if (e instanceof Error && e.message === "NOT_PENDING") return res.status(409).json({ message: "คำขอนี้ถูกพิจารณาไปแล้ว" });
+    // อนุมัติพร้อมกัน 2 คำขอของสัตว์ตัวเดียว: unique index ใน DB กันไว้ (ดู migration add_indexes)
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return res.status(409).json({ message: "สัตว์ตัวนี้มีผู้ได้รับอนุมัติแล้ว" });
+    }
     throw e;
   }
 });
