@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import Avatar from "../components/Avatar";
-import type { Pet, AdminPet, AdminUser } from "../types";
+import type { AdminPet, AdminUser } from "../types";
 
-type DetailRow = Partial<Pet & AdminUser>;
+// ใช้ AdminPet เป็นฐาน เพราะ postedBy ของ AdminPet มี email ซึ่งตรงกับที่ server ส่งมา
+type DetailRow = Partial<AdminPet & AdminUser>;
 
 type Stats = { pets: number; adopted: number; pendingPets: number; users: number };
 type Kind = "pets" | "adopted" | "pending" | "users";
