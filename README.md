@@ -2,7 +2,7 @@
 
 เว็บแพลตฟอร์มเชื่อมต่อศูนย์พักพิงสัตว์กับผู้ที่ต้องการรับเลี้ยงสัตว์ ศูนย์พักพิงลงประกาศสัตว์ ผู้รับเลี้ยงค้นหา กดถูกใจ และยื่นใบสมัครรับเลี้ยงได้ โดยมีแอดมินคอยตรวจสอบประกาศและดูแลระบบ
 
-โปรเจกต์ปลายภาควิชา CS319 Internet Programming 1 | วิดีโอนำเสนอ: [https://drive.google.com/file/d/1B5VG8v8kgtYtXLmOBnTy6be-ABsA6pmS/view?usp=sharing]
+โปรเจกต์ปลายภาควิชา CS319 Internet Programming 1 | วิดีโอนำเสนอ: [https://drive.google.com/file/d/1B5VG8v8kgtYtXLmOBnTy6be-ABsA6pmS/view?usp=drive_link]
 
 **รายชื่อสมาชิก**
 1. นายจตุพร    สุบิน        1660600188
